@@ -130,7 +130,7 @@ function MediaThumbBase({ item, index, client, selected, selectActive, fav, onFa
       ref={ref}
       onClick={() => (selectActive ? onToggle(item.id) : onOpen(index))}
       className={cn(
-        "group relative aspect-square cursor-pointer overflow-hidden rounded-xl bg-ink-800 ring-1 ring-white/5",
+        "tile group relative aspect-square cursor-pointer overflow-hidden rounded-xl bg-white/[0.04] ring-1 ring-white/5 transition",
         selected && "ring-2 ring-violet-400"
       )}
     >
@@ -161,8 +161,12 @@ function MediaThumbBase({ item, index, client, selected, selectActive, fav, onFa
         <div className="skeleton absolute inset-0" />
       )}
 
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-6 text-left text-[11px] text-zinc-200">
+        {item.name}
+      </span>
+
       {isVideo && (
-        <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white">
+        <div className="pointer-events-none absolute right-2 bottom-7 flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white">
           <Play className="h-2.5 w-2.5 fill-white" /> Video
         </div>
       )}

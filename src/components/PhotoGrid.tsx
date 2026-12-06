@@ -35,15 +35,14 @@ export function PhotoGrid({ items, client, selected, onOpen, onToggle, favs, onF
   const selectActive = selected.size > 0;
 
   return (
-    <div className="space-y-8 pb-28 md:pb-10">
+    <div className="space-y-6 pb-28 md:pb-10">
       {groups.map((g) => (
         <section key={g.label} className="photo-section">
-          <header className="mb-3 flex items-baseline gap-3 px-1">
-            <h3 className="text-sm font-semibold tracking-tight text-zinc-200">{g.label}</h3>
-            <span className="text-xs text-zinc-600">{g.entries.length}</span>
-            <div className="h-px flex-1 bg-gradient-to-r from-white/10 to-transparent" />
-          </header>
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-4 md:gap-2 xl:grid-cols-6 2xl:grid-cols-7">
+          <h3 className="sticky top-0 z-10 -mx-1 mb-2 flex items-baseline gap-2 bg-ink-950/90 px-1 py-2 text-sm font-semibold text-white">
+            {g.label}
+            <span className="text-xs font-normal text-zinc-500">{g.entries.length}</span>
+          </h3>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-1.5 sm:grid-cols-[repeat(auto-fill,minmax(132px,1fr))] sm:gap-2">
             {g.entries.map(({ item, index }) => (
               <MediaThumb
                 key={item.id}

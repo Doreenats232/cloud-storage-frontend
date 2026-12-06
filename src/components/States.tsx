@@ -13,16 +13,13 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="fade-up flex flex-col items-center justify-center px-6 py-20 text-center">
-      <div className="relative mb-6">
-        <div className="gradient-ring absolute inset-0 rounded-3xl opacity-30 blur-2xl" />
-        <div className="relative flex h-20 w-20 items-center justify-center rounded-3xl border border-white/10 bg-ink-800/80 shadow-2xl">
-          <Icon className="h-9 w-9 text-violet-300" strokeWidth={1.8} />
-        </div>
+    <div className="mx-auto mt-16 flex max-w-sm flex-col items-center text-center">
+      <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-white/5 ring-1 ring-white/10">
+        <Icon className="h-6 w-6 text-violet-300" />
       </div>
-      <h3 className="text-lg font-semibold text-white">{title}</h3>
-      <p className="mt-1 max-w-sm text-sm leading-relaxed text-zinc-500">{body}</p>
-      {action && <div className="mt-6">{action}</div>}
+      <p className="text-base font-semibold text-white">{title}</p>
+      <p className="mt-1 text-sm text-zinc-500">{body}</p>
+      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }

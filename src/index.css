@@ -149,3 +149,12 @@ body {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Lets the browser skip rendering off-screen tiles in long grids. */
+.tile {
+  content-visibility: auto;
+  contain-intrinsic-size: 132px 132px;
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}

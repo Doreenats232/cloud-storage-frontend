@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Heart, Loader2, Share2, Trash2, X, FileWarning } from "lucide-react";
-import { Capacitor } from "@capacitor/core";
-import { Share } from "@capacitor/share";
+import { ChevronLeft, ChevronRight, Download, FileWarning, Heart, Info, Link as LinkIcon, Loader2, Trash2, X } from "lucide-react";
 import { resolveMediaUrl, type VaultClient } from "../lib/api";
 import { useMediaUrl } from "../hooks/useMedia";
 import { VideoPlayer } from "./VideoPlayer";
 import { ZoomableImage } from "./ZoomableImage";
 import { formatDate, formatSize } from "../lib/format";
 import type { VaultItem } from "../lib/types";
+import { cn } from "../utils/cn";
+import { btn } from "./ui";
 
 interface ViewerProps {
   items: VaultItem[];
@@ -17,32 +17,48 @@ interface ViewerProps {
   onNavigate: (index: number) => void;
   onDownload: (item: VaultItem) => void;
   onDelete: (item: VaultItem) => void;
+  onShare: (item: VaultItem) => void;
   isFav: boolean;
   onFav: (id: string) => void;
 }
 
-export function Viewer({ items, index, client, onClose, onNavigate, onDownload, onDelete, isFav, onFav }: ViewerProps) {
+function Row({ k, v }: { k: string; v: string }) {
+  return (
+    <div>
+      <dt className="text-[11px] uppercase tracking-wider text-zinc-500">{k}</dt>
+      <dd className="mt-0.5 break-all text-zinc-200">{v}</dd>
+    </div>
+  );
+}
+
+export function Viewer({ items, index, client, onClose, onNavigate, onDownload, onDelete, onShare, isFav, onFav }: ViewerProps) {
   const item = items[index];
+  const count = items.length;
   const { url, error } = useMediaUrl(client, item.id, true, item.path);
   const [loaded, setLoaded] = useState(false);
-  const [shareMenu, setShareMenu] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const [info, setInfo] = useState(false);
 
-  // Keyboard controls + scroll lock
+  const prev = () => index > 0 && onNavigate(index - 1);
+  const next = () => index < count - 1 && onNavigate(index + 1);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const inVideo = e.target instanceof HTMLVideoElement;
       if (e.key === "Escape") onClose();
-      if (e.key === "ArrowRight" && index < items.length - 1) onNavigate(index + 1);
-      if (e.key === "ArrowLeft" && index > 0) onNavigate(index - 1);
+      else if (e.key === "ArrowLeft" && !inVideo) prev();
+      else if (e.key === "ArrowRight" && !inVideo) next();
+      else if (e.key === "i") setInfo((v) => !v);
+      else if (e.key === "f") onFav(item.id);
     };
     window.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
+    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
+      document.body.style.overflow = prevOverflow;
     };
-  }, [index, items.length, onClose, onNavigate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index, item.id, count]);
 
   // Warm up the neighbours so the next/previous photo appears instantly.
   useEffect(() => {
@@ -54,144 +70,96 @@ export function Viewer({ items, index, client, onClose, onNavigate, onDownload, 
 
   useEffect(() => setLoaded(false), [item.id]);
 
-  const share = async (hours: number) => {
-    setShareMenu(false);
-    setNote("Making link…");
-    try {
-      const link = await client.signLink(item.path, hours * 3600);
-      if (Capacitor.isNativePlatform()) {
-        await Share.share({ title: item.name, text: `${item.name} (link works for ${hours} h)`, url: link, dialogTitle: "Share link" });
-        setNote(null);
-      } else if (navigator.share) {
-        await navigator.share({ title: item.name, url: link });
-        setNote(null);
-      } else {
-        await navigator.clipboard.writeText(link);
-        setNote("Link copied");
-      }
-    } catch (e) {
-      if (e instanceof Error && /cancel|abort/i.test(e.name + e.message)) setNote(null);
-      else setNote(e instanceof Error ? e.message : "Could not share");
-    }
-    window.setTimeout(() => setNote(null), 2500);
-  };
-
   return (
-    <div className="pop fixed inset-0 z-50 flex flex-col bg-black/90">
-      {/* Top bar */}
-      <div className="flex items-center gap-3 px-4 py-3 md:px-6">
-        <button onClick={onClose} className="rounded-xl bg-white/10 p-2 text-white transition hover:bg-white/20" aria-label="Close">
+    <div className="fixed inset-0 z-50 flex flex-col bg-black/95" role="dialog" aria-label={item.name}>
+      <header className="flex items-center gap-1 px-3 py-3 md:gap-2 md:px-4">
+        <button onClick={onClose} className={btn.icon} aria-label="Close viewer">
           <X className="h-5 w-5" />
         </button>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 px-1">
           <p className="truncate text-sm font-semibold text-white">{item.name}</p>
-          <p className="truncate text-xs text-zinc-400">
-            {formatDate(item.mtime)} · {formatSize(item.size)} · {index + 1} / {items.length}
+          <p className="text-xs text-zinc-500">
+            {index + 1} / {count} · {formatDate(item.mtime)}
           </p>
         </div>
-        <button
-          onClick={() => onFav(item.id)}
-          className="rounded-xl bg-white/10 p-2 text-white transition hover:bg-white/20"
-          aria-label={isFav ? "Remove favorite" : "Favorite"}
-        >
-          <Heart className={`h-4 w-4 ${isFav ? "fill-rose-500 text-rose-500" : ""}`} />
+        <button onClick={() => onFav(item.id)} className={btn.icon} aria-label={isFav ? "Unfavorite" : "Favorite"} title="Favorite (F)">
+          <Heart className={cn("h-5 w-5", isFav && "fill-rose-400 text-rose-400")} />
         </button>
-        <div className="relative">
-          <button
-            onClick={() => setShareMenu((m) => !m)}
-            className="flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm font-medium text-white transition hover:bg-white/20"
-            aria-label="Share"
-          >
-            <Share2 className="h-4 w-4" /> <span className="hidden sm:inline">Share</span>
-          </button>
-          {shareMenu && (
-            <>
-              <button aria-label="Close" className="fixed inset-0 z-10 cursor-default" onClick={() => setShareMenu(false)} />
-              <div className="glass-strong pop absolute right-0 top-full z-20 mt-2 w-44 overflow-hidden rounded-xl py-1 text-sm shadow-2xl shadow-black/60">
-                <p className="px-4 pb-1 pt-2 text-[11px] uppercase tracking-wide text-zinc-500">Link works for</p>
-                {[1, 6, 24].map((h) => (
-                  <button key={h} onClick={() => void share(h)} className="block w-full px-4 py-2.5 text-left text-zinc-100 hover:bg-white/10">
-                    {h === 24 ? "24 hours" : h === 1 ? "1 hour" : `${h} hours`}
-                  </button>
-                ))}
-              </div>
-            </>
+        <button onClick={() => onShare(item)} className={btn.icon} aria-label="Share link" title="Share link">
+          <LinkIcon className="h-5 w-5" />
+        </button>
+        <button onClick={() => onDownload(item)} className={btn.icon} aria-label="Download" title="Download">
+          <Download className="h-5 w-5" />
+        </button>
+        <button onClick={() => setInfo((v) => !v)} className={cn(btn.icon, info && "bg-white/10 text-white")} aria-label="Info" title="Info (I)">
+          <Info className="h-5 w-5" />
+        </button>
+        <button onClick={() => onDelete(item)} className={cn(btn.icon, "hover:text-rose-300")} aria-label="Delete" title="Delete">
+          <Trash2 className="h-5 w-5" />
+        </button>
+      </header>
+
+      <div className="relative flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 items-center justify-center overflow-hidden p-2 md:p-6">
+          {!url && !error && (
+            <div className="flex flex-col items-center gap-3 text-zinc-400">
+              <Loader2 className="h-8 w-8 animate-spin text-violet-300" />
+              <span className="text-sm">Loading {item.kind === "video" ? "video" : "photo"}…</span>
+            </div>
+          )}
+          {error && (
+            <div className="flex flex-col items-center gap-3 text-center text-rose-300">
+              <FileWarning className="h-10 w-10" />
+              <p className="max-w-sm text-sm">{error}</p>
+              <button onClick={() => onDownload(item)} className={btn.soft}>
+                Try download instead
+              </button>
+            </div>
+          )}
+          {url && item.kind === "video" && <VideoPlayer key={url} src={url} id={item.id} />}
+          {url && item.kind !== "video" && (
+            <ZoomableImage
+              src={url}
+              alt={item.name}
+              loaded={loaded}
+              onLoad={() => setLoaded(true)}
+              onSwipe={(d) => {
+                const n = index + d;
+                if (n >= 0 && n < count) onNavigate(n);
+              }}
+              onClose={onClose}
+            />
           )}
         </div>
-        <button
-          onClick={() => onDownload(item)}
-          className="flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm font-medium text-white transition hover:bg-white/20"
-        >
-          <Download className="h-4 w-4" /> <span className="hidden sm:inline">Download</span>
-        </button>
-        <button
-          onClick={() => onDelete(item)}
-          className="rounded-xl bg-rose-500/15 p-2 text-rose-300 transition hover:bg-rose-500/30"
-          aria-label="Delete"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
-      </div>
 
-      {/* Stage */}
-      <div className="relative flex min-h-0 flex-1 items-center justify-center px-14 md:px-20">
+        {info && (
+          <aside className="glass scroll-thin absolute inset-x-3 bottom-3 max-h-[60%] overflow-y-auto rounded-2xl p-4 text-sm md:static md:max-h-none md:w-80 md:shrink-0 md:rounded-none md:border-y-0 md:border-r-0">
+            <p className="mb-4 font-semibold text-white">Details</p>
+            <dl className="space-y-3 text-zinc-300">
+              <Row k="Name" v={item.name} />
+              <Row k="Type" v={item.kind === "video" ? "Video" : "Photo"} />
+              <Row k="Size" v={formatSize(item.size)} />
+              <Row k="Modified" v={formatDate(item.mtime)} />
+              <Row k="Path" v={item.path} />
+            </dl>
+          </aside>
+        )}
+
         {index > 0 && (
-          <button
-            onClick={() => onNavigate(index - 1)}
-            className="absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/10 p-3 text-white transition hover:scale-105 hover:bg-white/20"
-            aria-label="Previous"
-          >
+          <button onClick={prev} className="absolute left-2 top-1/2 hidden -translate-y-1/2 rounded-full bg-black/50 p-2.5 text-white ring-1 ring-white/10 hover:bg-black/70 md:block" aria-label="Previous">
             <ChevronLeft className="h-6 w-6" />
           </button>
         )}
-        {index < items.length - 1 && (
+        {index < count - 1 && (
           <button
-            onClick={() => onNavigate(index + 1)}
-            className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/10 p-3 text-white transition hover:scale-105 hover:bg-white/20"
+            onClick={next}
+            className={cn("absolute top-1/2 hidden -translate-y-1/2 rounded-full bg-black/50 p-2.5 text-white ring-1 ring-white/10 hover:bg-black/70 md:block", info ? "right-2 md:right-[21rem]" : "right-2")}
             aria-label="Next"
           >
             <ChevronRight className="h-6 w-6" />
           </button>
         )}
-
-        {!url && !error && (
-          <div className="flex flex-col items-center gap-3 text-zinc-400">
-            <Loader2 className="h-8 w-8 animate-spin text-violet-300" />
-            <span className="text-sm">Loading {item.kind === "video" ? "video" : "photo"}…</span>
-          </div>
-        )}
-
-        {error && (
-          <div className="flex flex-col items-center gap-3 text-center text-rose-300">
-            <FileWarning className="h-10 w-10" />
-            <p className="max-w-sm text-sm">{error}</p>
-            <button onClick={() => onDownload(item)} className="rounded-lg bg-white/10 px-3 py-1.5 text-xs text-white hover:bg-white/20">
-              Try download instead
-            </button>
-          </div>
-        )}
-
-        {url && item.kind === "video" && <VideoPlayer key={url} src={url} id={item.id} />}
-
-        {url && item.kind !== "video" && (
-          <ZoomableImage
-            src={url}
-            alt={item.name}
-            loaded={loaded}
-            onLoad={() => setLoaded(true)}
-            onSwipe={(d) => {
-              const n = index + d;
-              if (n >= 0 && n < items.length) onNavigate(n);
-            }}
-            onClose={onClose}
-          />
-        )}
       </div>
-
-      {note && (
-        <div className="pointer-events-none absolute bottom-14 left-1/2 -translate-x-1/2 rounded-full bg-black/80 px-4 py-2 text-xs text-white">{note}</div>
-      )}
-      <div className="pb-4 text-center text-[11px] text-zinc-600">Swipe or ← → to browse · pinch to zoom · swipe down to close</div>
     </div>
   );
 }
