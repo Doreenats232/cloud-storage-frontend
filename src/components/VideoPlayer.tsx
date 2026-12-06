@@ -16,10 +16,12 @@ function fmt(t: number): string {
 interface Props {
   src: string;
   id: string;
+  /** tells the viewer when the on-screen controls show/hide so its top bar can follow */
+  onChrome?: (visible: boolean) => void;
 }
 
 /** Custom player: seek bar, ±10s (also double-tap), speed, fullscreen, resumes where you stopped. */
-export function VideoPlayer({ src, id }: Props) {
+export function VideoPlayer({ src, id, onChrome }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const vid = useRef<HTMLVideoElement>(null);
   const hideT = useRef<number | undefined>(undefined);
@@ -47,6 +49,9 @@ export function VideoPlayer({ src, id }: Props) {
   }, []);
 
   useEffect(() => () => window.clearTimeout(hideT.current), []);
+  useEffect(() => {
+    onChrome?.(show || !playing);
+  }, [show, playing, onChrome]);
   useEffect(() => {
     const on = () => setFull(Boolean(document.fullscreenElement));
     document.addEventListener("fullscreenchange", on);
@@ -91,7 +96,7 @@ export function VideoPlayer({ src, id }: Props) {
   };
 
   return (
-    <div ref={box} className={`flex items-center justify-center overflow-hidden bg-black ${fake ? "fixed inset-0 z-[80]" : "relative h-full w-full rounded-2xl"}`}>
+    <div ref={box} className={`flex items-center justify-center overflow-hidden bg-black ${fake ? "fixed inset-0 z-[80]" : "relative h-full w-full"}`}>
       <video
         ref={vid}
         src={src}
@@ -178,7 +183,7 @@ export function VideoPlayer({ src, id }: Props) {
       )}
 
       <div
-        className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-3 pb-3 pt-10 transition-opacity duration-200 ${
+        className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-10 transition-opacity duration-200 ${
           show ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       >

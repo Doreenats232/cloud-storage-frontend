@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Biometric } from "../lib/native";
-import { checkPin, hashPin, loadLock, newSalt, recordFail, recordSuccess, saveLock, waitSeconds, type LockConfig } from "../lib/applock";
+import { PIN_ITER, checkPin, hashPin, loadLock, newSalt, recordFail, recordSuccess, saveLock, waitSeconds, type LockConfig } from "../lib/applock";
 
 /** PIN (+ optional fingerprint) lock shown on app open and after time in the background. */
 export function useAppLock() {
@@ -18,8 +18,8 @@ export function useAppLock() {
 
   // Hide the app in the recent-apps screen and block screenshots while the lock is on.
   useEffect(() => {
-    if (native) void Biometric.setSecure({ on: cfg.enabled }).catch(() => undefined);
-  }, [native, cfg.enabled]);
+    if (native) void Biometric.setSecure({ on: cfg.enabled && cfg.secure }).catch(() => undefined);
+  }, [native, cfg.enabled, cfg.secure]);
 
   useEffect(() => {
     if (!cfg.enabled) return;
@@ -67,7 +67,7 @@ export function useAppLock() {
   const turnOn = useCallback(
     async (pin: string, biometric: boolean) => {
       const salt = newSalt();
-      update({ ...cfg, enabled: true, salt, hash: await hashPin(pin, salt), len: pin.length, biometric });
+      update({ ...cfg, enabled: true, salt, iter: PIN_ITER, hash: await hashPin(pin, salt, PIN_ITER), len: pin.length, biometric });
     },
     [cfg, update]
   );
@@ -75,7 +75,7 @@ export function useAppLock() {
   const changePin = useCallback(
     async (pin: string) => {
       const salt = newSalt();
-      update({ ...cfg, salt, hash: await hashPin(pin, salt), len: pin.length });
+      update({ ...cfg, salt, iter: PIN_ITER, hash: await hashPin(pin, salt, PIN_ITER), len: pin.length });
     },
     [cfg, update]
   );

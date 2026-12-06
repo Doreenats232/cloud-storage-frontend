@@ -1,8 +1,7 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo } from "react";
 import { Check, FileWarning, Film, Heart, Play } from "lucide-react";
 import type { VaultClient } from "../lib/api";
-import { requestSlot, thumbCache } from "../lib/slots";
-import { getThumb, putThumb } from "../lib/thumbdb";
+import { useThumb } from "../hooks/useThumb";
 import { cn } from "../utils/cn";
 import type { VaultItem } from "../lib/types";
 
@@ -18,116 +17,13 @@ interface MediaThumbProps {
   onToggle: (id: string) => void;
 }
 
-const THUMB = 360;
-
-/** Download the full image once, shrink it to a small thumbnail and cache that. */
-function loadThumb(url: string, id: string, done: (src: string | null) => void): () => void {
-  let cancelled = false;
-  const attempt = (cors: boolean) => {
-    const img = new Image();
-    if (cors) img.crossOrigin = "anonymous";
-    img.decoding = "async";
-    img.onload = () => {
-      if (cancelled) return;
-      try {
-        const r = Math.min(1, THUMB / Math.max(img.naturalWidth, img.naturalHeight));
-        const c = document.createElement("canvas");
-        c.width = Math.max(1, Math.round(img.naturalWidth * r));
-        c.height = Math.max(1, Math.round(img.naturalHeight * r));
-        c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-        c.toBlob(
-          (b) => {
-            if (cancelled) return;
-            if (!b) return done(url);
-            const u = URL.createObjectURL(b);
-            thumbCache.set(id, u);
-            void putThumb(id, b);
-            done(u);
-          },
-          "image/jpeg",
-          0.72
-        );
-      } catch {
-        done(url);
-      }
-    };
-    img.onerror = () => {
-      if (cancelled) return;
-      if (cors) attempt(false);
-      else done(null);
-    };
-    img.src = url;
-    stop = () => {
-      img.onload = null;
-      img.onerror = null;
-      img.src = "";
-    };
-  };
-  let stop = () => undefined as void;
-  attempt(true);
-  return () => {
-    cancelled = true;
-    stop();
-  };
-}
-
 /** One square tile in the photo/video grid. Videos are a light placeholder (no network). */
 function MediaThumbBase({ item, index, client, selected, selectActive, fav, onFav, onOpen, onToggle }: MediaThumbProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false);
-  const [src, setSrc] = useState<string | null>(() => thumbCache.get(item.id) ?? null);
-  const [failed, setFailed] = useState(false);
-  const [thumbBad, setThumbBad] = useState(false);
   const isVideo = item.kind === "video";
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") {
-      setNear(true);
-      return;
-    }
-    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: "250px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (src || failed || !near) return;
-    let dead = false;
-    let stop: (() => void) | undefined;
-    let release: () => void = () => undefined;
-    void (async () => {
-      // 1) saved on the phone from an earlier visit
-      const saved = await getThumb(item.id);
-      if (dead) return;
-      if (saved) {
-        const u = URL.createObjectURL(saved);
-        thumbCache.set(item.id, u);
-        setSrc(u);
-        return;
-      }
-      // 2) TeraBox's own small thumbnail (photos and video frames), else 3) the file itself (photos only)
-      const source = item.thumb && !thumbBad ? item.thumb : !isVideo ? client.streamUrl(item.id, item.path) : null;
-      if (!source) return;
-      release = requestSlot(() => {
-        stop = loadThumb(source, item.id, (s) => {
-          if (s) setSrc(s);
-          else if (source === item.thumb) setThumbBad(true);
-          else setFailed(true);
-          release();
-        });
-      });
-    })();
-    return () => {
-      dead = true;
-      stop?.();
-      release();
-    };
-  }, [near, isVideo, src, failed, thumbBad, client, item.id, item.path, item.thumb]);
+  const { src, failed, setThumbBad, setFailed, setSrc } = useThumb(item, client);
 
   return (
     <div
-      ref={ref}
       onClick={() => (selectActive ? onToggle(item.id) : onOpen(index))}
       className={cn(
         "tile group relative aspect-square cursor-pointer overflow-hidden rounded-xl bg-white/[0.04] ring-1 ring-white/5 transition",

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { CloudUpload } from "lucide-react";
 import { cn } from "../utils/cn";
 import type { useBackup } from "../hooks/useBackup";
@@ -28,6 +29,11 @@ function ago(ms: number): string {
 }
 
 export function BackupCard({ b }: { b: B }) {
+  const { setWatching } = b;
+  useEffect(() => {
+    setWatching(true);
+    return () => setWatching(false);
+  }, [setWatching]);
   if (!b.native) return null;
   const s = b.status;
   return (

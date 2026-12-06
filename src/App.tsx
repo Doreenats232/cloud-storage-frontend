@@ -15,6 +15,14 @@ import { ReportContent } from "./components/ReportContent";
 import { ShareModal } from "./components/ShareModal";
 import { logActivity } from "./lib/activityLog";
 import { Modal } from "./components/ui";
+import { Capacitor } from "@capacitor/core";
+import { LocalNotifications } from "@capacitor/local-notifications";
+import { MemoriesView } from "./components/MemoriesView";
+import { MomentPlayer } from "./components/MomentPlayer";
+import { CollageModal } from "./components/CollageModal";
+import { RemindersCard } from "./components/RemindersCard";
+import { buildMoments } from "./lib/memories";
+import { remindersOn, syncReminders } from "./lib/reminders";
 import { LoginForm } from "./components/LoginForm";
 import { useAppLock } from "./hooks/useAppLock";
 import { LockScreen } from "./components/LockScreen";
@@ -36,6 +44,7 @@ const VIEW_META: Record<View, { title: string }> = {
   videos: { title: "Videos" },
   apps: { title: "Apps" },
   files: { title: "Files" },
+  memories: { title: "Memories" },
 };
 
 function matchesQuery(it: VaultItem, q: string) {
@@ -62,6 +71,8 @@ export default function App() {
   const [albumModal, setAlbumModal] = useState<null | { mode: "add" } | { mode: "new" } | { mode: "rename"; id: string }>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [shareItem, setShareItem] = useState<VaultItem | null>(null);
+  const [player, setPlayer] = useState<{ title: string; items: VaultItem[] } | null>(null);
+  const [collageItems, setCollageItems] = useState<VaultItem[] | null>(null);
   const [confirmAlbum, setConfirmAlbum] = useState<string | null>(null);
   const cols = useCollections();
 
@@ -74,6 +85,14 @@ export default function App() {
 
   const notify = useCallback((msg: string, tone: "ok" | "err" = "ok") => setToast({ msg, tone }), []);
   const lock = useAppLock();
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const h = LocalNotifications.addListener("localNotificationActionPerformed", () => setView("memories"));
+    return () => {
+      void h.then((x) => x.remove());
+    };
+  }, []);
   const backup = useBackup(settings);
   const downloads = useDownloads(library.client, (m) => notify(m, "err"));
 
@@ -123,7 +142,7 @@ export default function App() {
   const albumInfos: AlbumInfo[] = useMemo(() => cols.albums.map((a) => ({ id: a.id, name: a.name, count: albumCounts[a.id] ?? 0 })), [cols.albums, albumCounts]);
   const favCount = useMemo(() => mediaAll.filter((m) => cols.favs.has(m.id)).length, [mediaAll, cols.favs]);
 
-  const photos = useMemo(
+  const media = useMemo(
     () =>
       sortItems(
         applyFilters(
@@ -134,7 +153,9 @@ export default function App() {
       ),
     [mediaAll, q, sort, filters, collectionIds]
   );
-  const videos = useMemo(() => photos.filter((it) => it.kind === "video"), [photos]);
+  // Photos = pictures only, Videos = videos only. Favorites and albums mix both.
+  const photos = useMemo(() => (collectionIds ? media : media.filter((it) => it.kind === "image")), [media, collectionIds]);
+  const videos = useMemo(() => media.filter((it) => it.kind === "video"), [media]);
   const apps = useMemo(
     () => sortItems(applyFilters(items.filter((it) => !it.isDir && it.kind === "app" && matchesQuery(it, q)), filters), sort),
     [items, q, sort, filters]
@@ -147,14 +168,20 @@ export default function App() {
     return [...folders, ...files];
   }, [items, dir, q, sort, filters]);
 
+  useEffect(() => {
+    if (library.status === "ready" && remindersOn()) void syncReminders(mediaAll, true);
+  }, [library.status, mediaAll]);
+
+  const momentCount = useMemo(() => buildMoments(items).length, [items]);
   const counts: Record<View, number> = useMemo(
     () => ({
-      photos: items.filter((it) => it.kind === "image" || it.kind === "video").length,
+      photos: items.filter((it) => it.kind === "image").length,
       videos: items.filter((it) => it.kind === "video").length,
       apps: items.filter((it) => !it.isDir && it.kind === "app").length,
       files: items.filter((it) => !it.isDir && it.kind !== "image" && it.kind !== "video" && it.kind !== "app").length,
+      memories: momentCount,
     }),
-    [items]
+    [items, momentCount]
   );
 
   const mediaList = view === "videos" ? videos : photos;
@@ -311,6 +338,7 @@ export default function App() {
   /* ---------------- Header copy ---------------- */
 
   const headerSubtitle = (() => {
+    if (view === "memories") return `${momentCount} moment${momentCount === 1 ? "" : "s"}`;
     if (library.status === "scanning" && items.length === 0) return `Indexing… ${library.progress.done} folders scanned`;
     if (library.status === "error") return library.error ?? "Sync failed";
     if (view === "files") {
@@ -373,6 +401,10 @@ export default function App() {
           <GridSkeleton />
         </div>
       );
+    }
+
+    if (view === "memories") {
+      return <MemoriesView items={items} client={library.client} onPlay={(title, list) => setPlayer({ title, items: list })} />;
     }
 
     if (view === "photos" || view === "videos") {
@@ -529,6 +561,11 @@ export default function App() {
           isMediaView={view === "photos" || view === "videos"}
           onFavSelected={favSelected}
           onAlbumSelected={() => setAlbumModal({ mode: "add" })}
+          onCollageSelected={
+            (view === "photos" || view === "videos") && selectedItems.filter((i) => i.kind === "image").length >= 2 && selectedItems.filter((i) => i.kind === "image").length <= 9
+              ? () => setCollageItems(selectedItems.filter((i) => i.kind === "image"))
+              : undefined
+          }
           onShareSelected={selectedItems.length === 1 && !selectedItems[0].isDir ? () => setShareItem(selectedItems[0]) : undefined}
           onDownloadSelected={doDownloadSelected}
           onDeleteSelected={() => requestDelete(selectedItems)}
@@ -663,6 +700,7 @@ export default function App() {
           <SettingsPanel initial={settings} onSave={saveSettingsHandler} onCancel={() => setSettingsOpen(false)} />
           <BackupCard b={backup} />
           <LockCard lock={lock} />
+          <RemindersCard items={mediaAll} native={Capacitor.isNativePlatform()} />
           <button
             onClick={() => {
               setSettingsOpen(false);
@@ -680,6 +718,29 @@ export default function App() {
             Sign out
           </button>
         </Modal>
+      )}
+
+      {player && (
+        <MomentPlayer
+          title={player.title}
+          items={player.items}
+          allItems={items}
+          client={library.client}
+          onClose={() => setPlayer(null)}
+          onCollage={(list) => setCollageItems(list)}
+        />
+      )}
+      {collageItems && (
+        <CollageModal
+          items={collageItems}
+          client={library.client}
+          onClose={() => setCollageItems(null)}
+          onSave={(file) => {
+            uploads.enqueue([{ file, dir: "/Photos" }]);
+            setSelected(new Set());
+            notify("Saving collage to your vault…");
+          }}
+        />
       )}
 
       {reportOpen && (

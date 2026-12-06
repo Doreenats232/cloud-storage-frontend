@@ -115,7 +115,8 @@ public class BackupPlugin extends Plugin {
         o.put("failed", p.getInt("failed", 0));
         o.put("lastRun", p.getLong("lastRun", 0));
         o.put("lastError", BackupEngine.lastError);
-        o.put("pending", (!running && perm) ? BackupEngine.pending(getContext()).size() : 0);
+        boolean withPending = Boolean.TRUE.equals(call.getBoolean("withPending", false));
+        o.put("pending", (withPending && !running && perm) ? BackupEngine.pending(getContext()).size() : 0);
         call.resolve(o);
     }
 }

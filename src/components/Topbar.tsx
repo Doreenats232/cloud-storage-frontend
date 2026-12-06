@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Database, Download, Heart, Layers, Link as LinkIcon, Plus, Search, Settings, Trash2, UploadCloud, X } from "lucide-react";
+import { Database, Download, Heart, Layers, LayoutGrid, Link as LinkIcon, Plus, Search, Settings, Trash2, UploadCloud, X } from "lucide-react";
 import { cn } from "../utils/cn";
 import type { View } from "../lib/types";
 import { DEFAULT_FILTERS, DATE_OPTIONS, SIZE_OPTIONS, activeFilterCount, type Filters } from "../lib/filters";
@@ -37,6 +37,7 @@ interface TopbarProps {
   onFavSelected: () => void;
   onAlbumSelected: () => void;
   onShareSelected?: () => void;
+  onCollageSelected?: () => void;
   onDownloadSelected: () => void;
   onDeleteSelected: () => void;
   collection: string;
@@ -76,6 +77,11 @@ export function Topbar(p: TopbarProps) {
                 <Layers className="h-4 w-4" /> Album
               </button>
             </>
+          )}
+          {p.onCollageSelected && (
+            <button onClick={p.onCollageSelected} className={btn.soft}>
+              <LayoutGrid className="h-4 w-4" /> Collage
+            </button>
           )}
           {p.onShareSelected && (
             <button onClick={p.onShareSelected} className={btn.soft}>
@@ -139,6 +145,7 @@ export function Topbar(p: TopbarProps) {
         </div>
       )}
 
+      {p.view !== "memories" && (
       <div className="mt-3 flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
@@ -156,7 +163,9 @@ export function Topbar(p: TopbarProps) {
           )}
         </div>
       </div>
+      )}
 
+      {p.view !== "memories" && (
       <div className="scroll-thin mt-2.5 flex items-center gap-2 overflow-x-auto pb-0.5">
         {p.typeOpts.length > 0 && <Select value={p.filters.type} onChange={(v) => p.onFilters({ ...p.filters, type: v as Filters["type"] })} options={p.typeOpts} />}
         <Select value={p.filters.date} onChange={(v) => p.onFilters({ ...p.filters, date: v as Filters["date"] })} options={DATE_OPTIONS} />
@@ -168,6 +177,7 @@ export function Topbar(p: TopbarProps) {
           </button>
         )}
       </div>
+      )}
 
       {p.isMediaView && p.configured && (
         <div className="scroll-thin mt-2.5 flex items-center gap-2 overflow-x-auto md:hidden">

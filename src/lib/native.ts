@@ -34,7 +34,7 @@ export interface BackupPlugin {
     dir: string;
   }): Promise<void>;
   runNow(o: { force?: boolean; all?: boolean }): Promise<void>;
-  status(): Promise<BackupStatus>;
+  status(o?: { withPending?: boolean }): Promise<BackupStatus>;
 }
 
 /** Photo auto-backup engine (native: scans the gallery and uploads in the background). */

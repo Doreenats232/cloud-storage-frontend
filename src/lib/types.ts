@@ -1,6 +1,6 @@
 export type Kind = "image" | "video" | "audio" | "app" | "doc" | "archive" | "other" | "folder";
 
-export type View = "photos" | "videos" | "apps" | "files";
+export type View = "photos" | "videos" | "apps" | "files" | "memories";
 
 export interface VaultItem {
   /** TeraBox fs_id, used for download / delete */
@@ -16,6 +16,8 @@ export interface VaultItem {
   mtime: number;
   kind: Kind;
   ext: string;
+  /** Capture time guessed from the file name (IMG_20240315_..., epoch-ms prefix); falls back to mtime */
+  taken?: number;
   /** Optional thumbnail URL provided directly by the backend */
   thumb?: string;
 }

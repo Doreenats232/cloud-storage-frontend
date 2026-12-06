@@ -4,7 +4,7 @@ import { resolveMediaUrl, type VaultClient } from "../lib/api";
 import { useMediaUrl } from "../hooks/useMedia";
 import { VideoPlayer } from "./VideoPlayer";
 import { ZoomableImage } from "./ZoomableImage";
-import { formatDate, formatSize } from "../lib/format";
+import { formatDate, formatSize, takenOf } from "../lib/format";
 import type { VaultItem } from "../lib/types";
 import { cn } from "../utils/cn";
 import { btn } from "./ui";
@@ -37,6 +37,8 @@ export function Viewer({ items, index, client, onClose, onNavigate, onDownload, 
   const { url, error } = useMediaUrl(client, item.id, true, item.path);
   const [loaded, setLoaded] = useState(false);
   const [info, setInfo] = useState(false);
+  const [chrome, setChrome] = useState(true);
+  const isVideo = item.kind === "video";
 
   const prev = () => index > 0 && onNavigate(index - 1);
   const next = () => index < count - 1 && onNavigate(index + 1);
@@ -68,18 +70,27 @@ export function Viewer({ items, index, client, onClose, onNavigate, onDownload, 
     }
   }, [index, items, client]);
 
-  useEffect(() => setLoaded(false), [item.id]);
+  useEffect(() => {
+    setLoaded(false);
+    setChrome(true);
+  }, [item.id]);
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black/95" role="dialog" aria-label={item.name}>
-      <header className="flex items-center gap-1 px-3 py-3 md:gap-2 md:px-4">
+      <header
+        className={cn(
+          "flex items-center gap-1 px-3 py-3 md:gap-2 md:px-4",
+          isVideo && "absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/80 to-transparent pt-[calc(0.75rem+env(safe-area-inset-top))] transition-opacity duration-200",
+          isVideo && !chrome && "pointer-events-none opacity-0"
+        )}
+      >
         <button onClick={onClose} className={btn.icon} aria-label="Close viewer">
           <X className="h-5 w-5" />
         </button>
         <div className="min-w-0 flex-1 px-1">
           <p className="truncate text-sm font-semibold text-white">{item.name}</p>
           <p className="text-xs text-zinc-500">
-            {index + 1} / {count} · {formatDate(item.mtime)}
+            {index + 1} / {count} · {formatDate(takenOf(item))}
           </p>
         </div>
         <button onClick={() => onFav(item.id)} className={btn.icon} aria-label={isFav ? "Unfavorite" : "Favorite"} title="Favorite (F)">
@@ -99,8 +110,8 @@ export function Viewer({ items, index, client, onClose, onNavigate, onDownload, 
         </button>
       </header>
 
-      <div className="relative flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 items-center justify-center overflow-hidden p-2 md:p-6">
+      <div className={cn("relative flex min-h-0 flex-1", isVideo && "absolute inset-0")}>
+        <div className={cn("flex min-w-0 flex-1 items-center justify-center overflow-hidden", isVideo ? "p-0" : "p-2 md:p-6")}>
           {!url && !error && (
             <div className="flex flex-col items-center gap-3 text-zinc-400">
               <Loader2 className="h-8 w-8 animate-spin text-violet-300" />
@@ -116,7 +127,7 @@ export function Viewer({ items, index, client, onClose, onNavigate, onDownload, 
               </button>
             </div>
           )}
-          {url && item.kind === "video" && <VideoPlayer key={url} src={url} id={item.id} />}
+          {url && item.kind === "video" && <VideoPlayer key={url} src={url} id={item.id} onChrome={setChrome} />}
           {url && item.kind !== "video" && (
             <ZoomableImage
               src={url}
@@ -139,7 +150,7 @@ export function Viewer({ items, index, client, onClose, onNavigate, onDownload, 
               <Row k="Name" v={item.name} />
               <Row k="Type" v={item.kind === "video" ? "Video" : "Photo"} />
               <Row k="Size" v={formatSize(item.size)} />
-              <Row k="Modified" v={formatDate(item.mtime)} />
+              <Row k="Modified" v={formatDate(takenOf(item))} />
               <Row k="Path" v={item.path} />
             </dl>
           </aside>

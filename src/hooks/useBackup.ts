@@ -25,15 +25,16 @@ export function useBackup(settings: Settings) {
   const [cfg, setCfg] = useState<BackupConfig>(load);
   const [status, setStatus] = useState<BackupStatus | null>(null);
   const [denied, setDenied] = useState(false);
+  const [watching, setWatching] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!native) return;
     try {
-      setStatus(await Backup.status());
+      setStatus(await Backup.status({ withPending: watching }));
     } catch {
       /* plugin missing */
     }
-  }, [native]);
+  }, [native, watching]);
 
   // Keep the native side in sync with the connection + switches.
   useEffect(() => {
@@ -67,7 +68,7 @@ export function useBackup(settings: Settings) {
   useEffect(() => {
     if (!native || !cfg.enabled) return;
     void refresh();
-    const h = window.setInterval(() => void refresh(), 3000);
+    const h = window.setInterval(() => void refresh(), 5000);
     return () => window.clearInterval(h);
   }, [native, cfg.enabled, refresh]);
 
@@ -108,5 +109,5 @@ export function useBackup(settings: Settings) {
     void refresh();
   }, [refresh]);
 
-  return { native, cfg, status, denied, update, setEnabled, backupNow, backupAll, refresh };
+  return { native, cfg, status, denied, setWatching, update, setEnabled, backupNow, backupAll, refresh };
 }

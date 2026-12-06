@@ -71,7 +71,7 @@ function FileListBase({ items, selected, favs, onOpenFolder, onOpenFile, onToggl
             <li
               key={it.id}
               className={cn(
-                "group grid grid-cols-[auto_1fr_auto] items-center gap-3 px-3 py-2.5 transition hover:bg-white/[0.03] md:grid-cols-[auto_1fr_110px_150px_auto] md:gap-4 md:px-4",
+                "group [content-visibility:auto] [contain-intrinsic-size:auto_56px] grid grid-cols-[auto_1fr_auto] items-center gap-3 px-3 py-2.5 transition hover:bg-white/[0.03] md:grid-cols-[auto_1fr_110px_150px_auto] md:gap-4 md:px-4",
                 isSel && "bg-violet-500/10"
               )}
             >

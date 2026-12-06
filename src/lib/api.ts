@@ -13,7 +13,7 @@
  * Response parsing is intentionally tolerant (snake_case or camelCase, nested
  * or flat), because the exact shapes are owned by the backend.
  */
-import { extOf, joinPath, kindOf } from "./format";
+import { extOf, joinPath, kindOf, takenFromName } from "./format";
 import { createLimiter } from "./limiter";
 import type { Settings, VaultItem } from "./types";
 
@@ -91,6 +91,7 @@ export function normalizeEntry(raw: Json, parent: string): VaultItem | null {
     isDir,
     size: toNumber(pick(raw, ["size", "size_bytes", "file_size", "sizeBytes"])),
     mtime,
+    taken: isDir ? undefined : takenFromName(nameStr),
     kind: isDir ? "folder" : kindOf(nameStr, category),
     ext: isDir ? "" : extOf(nameStr),
     thumb: typeof thumbRaw === "string" && thumbRaw.startsWith("http") ? thumbRaw : undefined,

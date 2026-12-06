@@ -35,6 +35,7 @@ export const NAV: { id: View; label: string; icon: typeof ImageIcon }[] = [
   { id: "videos", label: "Videos", icon: Film },
   { id: "apps", label: "Apps", icon: AppWindow },
   { id: "files", label: "Files", icon: FolderOpen },
+  { id: "memories", label: "Memories", icon: Sparkles },
 ];
 
 export function Brand() {
@@ -143,7 +144,7 @@ export function Sidebar(p: SidebarProps) {
 
 export function MobileNav({ view, onView }: { view: View; onView: (v: View) => void }) {
   return (
-    <nav className="glass safe-bottom fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-x-0 border-b-0 md:hidden">
+    <nav className="glass safe-bottom fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-x-0 border-b-0 md:hidden">
       {NAV.map((n) => {
         const active = view === n.id;
         return (

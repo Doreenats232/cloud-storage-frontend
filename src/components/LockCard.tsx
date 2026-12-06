@@ -87,6 +87,12 @@ export function LockCard({ lock }: { lock: L }) {
       {lock.cfg.enabled && mode === "idle" && (
         <>
           {lock.bioAvailable && <Switch on={lock.cfg.biometric} onChange={(v) => lock.update({ ...lock.cfg, biometric: v })} label="Unlock with fingerprint" />}
+          <Switch
+            on={lock.cfg.secure}
+            onChange={(v) => lock.update({ ...lock.cfg, secure: v })}
+            label="Hide in recent apps & block screenshots"
+            hint="Turn this off if you need to take screenshots"
+          />
           <label className="flex items-center justify-between gap-3 py-2 text-sm text-zinc-100">
             Lock
             <select

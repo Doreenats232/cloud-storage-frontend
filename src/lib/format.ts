@@ -1,7 +1,7 @@
 import type { Kind, VaultItem } from "./types";
 
 const IMAGE_EXT = new Set(["jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "avif", "tif", "tiff", "svg"]);
-const VIDEO_EXT = new Set(["mp4", "mkv", "mov", "avi", "webm", "m4v", "3gp", "flv", "wmv", "ts"]);
+const VIDEO_EXT = new Set(["mp4", "mkv", "mov", "avi", "webm", "m4v", "3gp", "flv", "wmv"]);
 const AUDIO_EXT = new Set(["mp3", "wav", "flac", "aac", "m4a", "ogg", "opus", "wma"]);
 const APP_EXT = new Set(["apk", "xapk", "apks", "aab", "exe", "msi", "dmg", "pkg", "ipa", "appimage", "deb", "rpm", "jar", "bat", "sh"]);
 const ARCHIVE_EXT = new Set(["zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "iso"]);
@@ -95,9 +95,30 @@ export function breadcrumbs(dir: string): { label: string; path: string }[] {
 export function sortItems(items: VaultItem[], mode: "newest" | "oldest" | "name" | "size"): VaultItem[] {
   const arr = [...items];
   switch (mode) {
-    case "newest": return arr.sort((a, b) => b.mtime - a.mtime);
-    case "oldest": return arr.sort((a, b) => a.mtime - b.mtime);
+    case "newest": return arr.sort((a, b) => takenOf(b) - takenOf(a));
+    case "oldest": return arr.sort((a, b) => takenOf(a) - takenOf(b));
     case "name": return arr.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     case "size": return arr.sort((a, b) => b.size - a.size);
   }
 }
+
+/** Best guess of when a photo/video was taken, from camera-style file names. */
+export function takenFromName(name: string): number | undefined {
+  const year = new Date().getFullYear();
+  const epoch = /^(1[0-9]{12})(?!\d)/.exec(name);
+  if (epoch) {
+    const t = Number(epoch[1]);
+    if (t > 946684800000 && t < Date.now() + 86_400_000) return t;
+  }
+  const m = /(?:^|[^0-9])((?:19|20)\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?:[-_.T ]?([01]\d|2[0-3])[-_.:]?([0-5]\d)[-_.:]?([0-5]\d))?(?!\d)/.exec(name);
+  if (m) {
+    const y = Number(m[1]);
+    if (y >= 2000 && y <= year + 1) {
+      const t = new Date(y, Number(m[2]) - 1, Number(m[3]), Number(m[4] ?? 12), Number(m[5] ?? 0), Number(m[6] ?? 0)).getTime();
+      if (t < Date.now() + 86_400_000) return t;
+    }
+  }
+  return undefined;
+}
+
+export const takenOf = (it: { taken?: number; mtime: number }): number => it.taken || it.mtime;

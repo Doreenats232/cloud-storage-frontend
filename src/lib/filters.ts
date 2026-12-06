@@ -1,3 +1,4 @@
+import { takenOf } from "./format";
 import type { VaultItem, View } from "./types";
 
 export interface Filters {
@@ -23,7 +24,7 @@ export const SIZE_OPTIONS: { value: Filters["size"]; label: string }[] = [
 ];
 
 export function typeOptions(view: View): { value: Filters["type"]; label: string }[] {
-  if (view === "photos") return [{ value: "all", label: "All" }, { value: "image", label: "Photos" }, { value: "video", label: "Videos" }];
+  if (view === "photos" || view === "videos") return [];
   if (view === "files")
     return [
       { value: "all", label: "All" },
@@ -56,7 +57,7 @@ export function applyFilters(items: VaultItem[], f: Filters): VaultItem[] {
       const k = it.kind === "app" ? "other" : it.kind;
       if (k !== f.type) return false;
     }
-    if (since && it.mtime < since) return false;
+    if (since && takenOf(it) < since) return false;
     if (f.size === "small" && it.size >= MB) return false;
     if (f.size === "medium" && (it.size < MB || it.size >= 10 * MB)) return false;
     if (f.size === "large" && (it.size < 10 * MB || it.size >= 100 * MB)) return false;
